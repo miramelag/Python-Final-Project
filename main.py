@@ -8,6 +8,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.neural_network import MLPClassifier
+from sklearn.decomposition import KernelPCA
 import matplotlib.pyplot as plt
 import copy
 
@@ -26,7 +27,7 @@ def dataset_searcher(number_list,images,labels):
 
   image = []
   label = []
-  for n in num:
+  for n in number_list:
     idx = np.where(labels == n)[0][0]
     image.append(images[idx])
     label.append(labels[idx])
@@ -48,7 +49,7 @@ def print_numbers(images,labels):
 
 class_numbers = [2,0,8,7,5]
 #Part 1
-class_number_images , class_number_labels = dataset_searcher(class_numbers)
+class_number_images , class_number_labels = dataset_searcher(class_numbers, images, labels)
 #Part 2
 print_numbers(class_number_images , class_number_labels )
 
@@ -58,12 +59,13 @@ model_1 = GaussianNB()
 #however, before we fit the model we need to change the 8x8 image data into 1 dimension
 # so instead of having the Xtrain data beign of shape 718 (718 images) by 8 by 8
 # the new shape would be 718 by 64
+X_test_reshaped = X_test.reshape(X_test.shape[0], -1)
 X_train_reshaped = X_train.reshape(X_train.shape[0], -1)
 
 #Now we can fit the model
 model_1.fit(X_train_reshaped, y_train)
 #Part 3 Calculate model1_results using model_1.predict()
-model1_results = model_1.predict('''What should go in here? Hint, look at documentation and some reshaping may need to be done''')
+model1_results = model_1.predict(X_test_reshaped)
 
 
 def OverallAccuracy(results, actual_values):
@@ -79,19 +81,26 @@ print("The overall results of the Gaussian model is " + str(Model1_Overall_Accur
 
 #Part 5
 allnumbers = [0,1,2,3,4,5,6,7,8,9]
-allnumbers_images, allnumbers_labels = dataset_searcher(allnumbers)
-
-
+allnumbers_images, allnumbers_labels = dataset_searcher(allnumbers, images, labels)
+allnumbers_reshaped = allnumbers_images.reshape(len(allnumbers_images), -1)
+print_numbers(allnumbers_images, model_1.predict(allnumbers_reshaped))
 
 #Part 6
 #Repeat for K Nearest Neighbors
 model_2 = KNeighborsClassifier(n_neighbors=10)
-
+model_2.fit(X_train_reshaped, y_train)
+model2_results = model_2.predict(X_test_reshaped)
+Model2_Overall_Accuracy = OverallAccuracy(model2_results, y_test)
+print("The overall results of the KNN model is " + str(Model2_Overall_Accuracy))
+print_numbers(allnumbers_images, model_2.predict(allnumbers_reshaped))
 
 #Repeat for the MLP Classifier
 model_3 = MLPClassifier(random_state=0)
-
-
+model_3.fit(X_train_reshaped, y_train)
+model3_results = model_3.predict(X_test_reshaped)
+Model3_Overall_Accuracy = OverallAccuracy(model3_results, y_test)
+print("The overall results of the MLP model is " + str(Model3_Overall_Accuracy))
+print_numbers(allnumbers_images, model_3.predict(allnumbers_reshaped))
 
 #Part 8
 #Poisoning
@@ -101,10 +110,27 @@ poison = rng.normal(scale=noise_scale, size=X_train.shape)
 
 X_train_poison = X_train + poison
 
+print_numbers(X_train[:5], y_train[:5])
+print_numbers(X_train_poison[:5], y_train[:5])
 
 #Part 9-11
 #Determine the 3 models performance but with the poisoned training data X_train_poison and y_train instead of X_train and y_train
+X_train_poison_reshaped = X_train_poison.reshape(X_train_poison.shape[0], -1)
 
+model_1.fit(X_train_poison_reshaped, y_train)
+Model1_Poison_Accuracy = OverallAccuracy(model_1.predict(X_test_reshaped), y_test)
+print("Poisoned Gaussian accuracy: " + str(Model1_Poison_Accuracy))
+print_numbers(allnumbers_images, model_1.predict(allnumbers_reshaped))
+
+model_2.fit(X_train_poison_reshaped, y_train)
+Model2_Poison_Accuracy = OverallAccuracy(model_2.predict(X_test_reshaped), y_test)
+print("Poisoned KNN accuracy: " + str(Model2_Poison_Accuracy))
+print_numbers(allnumbers_images, model_2.predict(allnumbers_reshaped))
+
+model_3.fit(X_train_poison_reshaped, y_train)
+Model3_Poison_Accuracy = OverallAccuracy(model_3.predict(X_test_reshaped), y_test)
+print("Poisoned MLP accuracy: " + str(Model3_Poison_Accuracy))
+print_numbers(allnumbers_images, model_3.predict(allnumbers_reshaped))
 
 
 #Part 12-13
@@ -112,10 +138,37 @@ X_train_poison = X_train + poison
 # hint --> Suggest using KernelPCA method from sklearn library, for denoising the data. 
 # When fitting the KernelPCA method, the input image of size 8x8 should be reshaped into 1 dimension
 # So instead of using the X_train_poison data of shape 718 (718 images) by 8 by 8, the new shape would be 718 by 64
+kpca = KernelPCA(n_components=32, kernel="rbf", gamma=1e-4,
+                 fit_inverse_transform=True, alpha=5e-3)
+kpca.fit(X_train_poison_reshaped)
 
-X_train_denoised = # fill in the code here
+X_train_denoised = kpca.inverse_transform(
+    kpca.transform(X_train_poison_reshaped)).reshape(X_train_poison.shape)
+
+# compare clean, poisoned, denoised
+print_numbers(X_train[:5], y_train[:5])
+print_numbers(X_train_poison[:5], y_train[:5])
+print_numbers(X_train_denoised[:5], y_train[:5])
 
 
 #Part 14-15
 #Determine the 3 models performance but with the denoised training data, X_train_denoised and y_train instead of X_train_poison and y_train
+
+X_train_denoised_reshaped = X_train_denoised.reshape(X_train_denoised.shape[0], -1)
+
+model_1.fit(X_train_denoised_reshaped, y_train)
+Model1_Denoised_Accuracy = OverallAccuracy(model_1.predict(X_test_reshaped), y_test)
+print("Denoised Gaussian accuracy: " + str(Model1_Denoised_Accuracy))
+print_numbers(allnumbers_images, model_1.predict(allnumbers_reshaped))
+
+model_2.fit(X_train_denoised_reshaped, y_train)
+Model2_Denoised_Accuracy = OverallAccuracy(model_2.predict(X_test_reshaped), y_test)
+print("Denoised KNN accuracy: " + str(Model2_Denoised_Accuracy))
+print_numbers(allnumbers_images, model_2.predict(allnumbers_reshaped))
+
+model_3.fit(X_train_denoised_reshaped, y_train)
+Model3_Denoised_Accuracy = OverallAccuracy(model_3.predict(X_test_reshaped), y_test)
+print("Denoised MLP accuracy: " + str(Model3_Denoised_Accuracy))
+print_numbers(allnumbers_images, model_3.predict(allnumbers_reshaped))
+
 #Explain how the model performances changed after the denoising process.
