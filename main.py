@@ -27,6 +27,7 @@ def dataset_searcher(number_list,images,labels):
 
   image = []
   label = []
+  # iterate through each number and find the first matching index
   for n in number_list:
     idx = np.where(labels == n)[0][0]
     image.append(images[idx])
@@ -41,12 +42,13 @@ def print_numbers(images,labels):
   #the code will plot the images and their labels in the title. 
   fig, axes = plt.subplots(1, len(images), figsize=(2 * len(images), 2.5))
   axes = np.atleast_1d(axes)
+  # images are in grayscale and display the corresponding label
   for ax, img, lab in zip(axes, images, labels):
     ax.set_axis_off()
     ax.imshow(img, cmap=plt.cm.gray_r, interpolation="nearest")
     ax.set_title("Label: %i" % lab)
   plt.show()
-
+# first sample image and label for the target digit
 class_numbers = [2,0,8,7,5]
 #Part 1
 class_number_images , class_number_labels = dataset_searcher(class_numbers, images, labels)
@@ -58,7 +60,7 @@ model_1 = GaussianNB()
 
 #however, before we fit the model we need to change the 8x8 image data into 1 dimension
 # so instead of having the Xtrain data beign of shape 718 (718 images) by 8 by 8
-# the new shape would be 718 by 64
+# the new shape would be 718 by 64 (flattens)
 X_test_reshaped = X_test.reshape(X_test.shape[0], -1)
 X_train_reshaped = X_train.reshape(X_train.shape[0], -1)
 
@@ -80,6 +82,7 @@ print("The overall results of the Gaussian model is " + str(Model1_Overall_Accur
 
 
 #Part 5
+# flatten one sample image for every digit (0-9)
 allnumbers = [0,1,2,3,4,5,6,7,8,9]
 allnumbers_images, allnumbers_labels = dataset_searcher(allnumbers, images, labels)
 allnumbers_reshaped = allnumbers_images.reshape(len(allnumbers_images), -1)
